@@ -1,0 +1,10 @@
+CACHE MANIFEST
+# Guarda o app no iPad para abrir mesmo sem internet (Safari do iOS 12).
+# Mude a versão abaixo sempre que alterar o index.html para o iPad baixar a nova.
+# versao 1
+
+CACHE:
+index.html
+
+NETWORK:
+*
