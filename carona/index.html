@@ -15,7 +15,7 @@
 <style>
   :root{
     --bg:#FBF6EF; --ink:#1E1B18; --muted:#8C847B; --line:#EAE2D7;
-    --accent:#FF5A36; --accent-2:#FFB800; --paid:#1F9D6B; --card:#FFFFFF;
+    --accent:#FF5A36; --accent-2:#FFB800; --paid:#1F9D6B; --soft:#FFE1D8; --card:#FFFFFF;
     --serif: ui-serif, "New York", Georgia, serif;
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
   }
@@ -48,8 +48,13 @@
   .day.today i{box-shadow:inset 0 0 0 1.5px var(--ink)}
   .day.on{color:#fff;font-weight:600}
   .day.on i{background:var(--accent);transform:scale(1)}
+  .day.half{color:var(--ink);font-weight:600}
+  .day.half i{transform:scale(1)}
+  .day.ida i{background:linear-gradient(90deg,var(--accent) 50%,var(--soft) 50%)}
+  .day.volta i{background:linear-gradient(90deg,var(--soft) 50%,var(--accent) 50%)}
+  .day.ida span,.day.volta span{background:#fff;border-radius:8px;padding:0 4px}
   .day:not(.on) i{transform:scale(.9)}
-  .day.on.pop i{animation:pop .32s cubic-bezier(.3,1.6,.5,1)}
+  .day.pop i{animation:pop .32s cubic-bezier(.3,1.6,.5,1)}
   @keyframes pop{0%{transform:scale(.5)}100%{transform:scale(1)}}
   .day.empty{visibility:hidden}
 
@@ -68,6 +73,10 @@
   .btn.pay.done{background:var(--paid)}
   .btn:active{transform:scale(.97)}
 
+  .legend{display:flex;justify-content:center;gap:16px;margin-top:12px;font-size:12px;color:var(--muted)}
+  .legend b{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:5px;background:var(--accent)}
+  .legend b.i{background:linear-gradient(90deg,var(--accent) 50%,var(--soft) 50%)}
+  .legend b.v{background:linear-gradient(90deg,var(--soft) 50%,var(--accent) 50%)}
   .hint{text-align:center;color:var(--muted);font-size:12.5px;margin-top:16px}
   .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translate(-50%,30px);opacity:0;background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;white-space:nowrap;transition:.25s;pointer-events:none}
   .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -89,6 +98,7 @@
     <div class="wk"><div>D</div><div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div></div>
     <div class="grid" id="grid"></div>
   </div>
+  <div class="legend"><span><b></b>Ida e volta</span><span><b class="i"></b>Só ida</span><span><b class="v"></b>Só volta</span></div>
 
   <div class="total">
     <div class="lbl" id="lbl">Total do mês</div>
@@ -100,7 +110,7 @@
     </div>
   </div>
 
-  <p class="hint">Toque num dia para marcar ou desmarcar.</p>
+  <p class="hint">Toque no dia: ida e volta → só ida → só volta → desmarcado.</p>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -109,6 +119,10 @@ const KEY='carona.v1';
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 let st; try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 st=Object.assign({price:3,days:{},paid:{},prices:{}},st||{});
+// v2: cada dia guarda trechos (1 = ida, 2 = volta, 3 = os dois). Dias antigos viram ida e volta.
+if(!st.v){for(const k in st.days)st.days[k]=3;st.v=2;localStorage.setItem(KEY,JSON.stringify(st))}
+const CICLO={0:3,3:1,1:2,2:0};
+const NOME={3:'Ida e volta',1:'Só ida',2:'Só volta'};
 const save=()=>localStorage.setItem(KEY,JSON.stringify(st));
 const now=new Date();
 let y=now.getFullYear(), m=now.getMonth();
@@ -127,14 +141,15 @@ function render(pop){
   for(let i=0;i<first;i++) h+='<div class="day empty"></div>';
   for(let d=1;d<=n;d++){
     const k=`${ym()}-${pad(d)}`, wd=(first+d-1)%7;
-    const c=['day']; if(st.days[k])c.push('on'); if(k===todayKey)c.push('today'); if(wd===0||wd===6)c.push('we'); if(k===pop)c.push('pop');
+    const v=st.days[k]||0, c=['day']; if(v===3)c.push('on'); if(v===1)c.push('half','ida'); if(v===2)c.push('half','volta'); if(k===todayKey)c.push('today'); if(wd===0||wd===6)c.push('we'); if(k===pop)c.push('pop');
     h+=`<button class="${c.join(' ')}" data-k="${k}"><i></i><span>${d}</span></button>`;
   }
   $('grid').innerHTML=h;
-  const cnt=Object.keys(st.days).filter(k=>k.startsWith(ym()+'-')).length;
-  const p=priceFor(ym());
-  $('sum').textContent=brl(cnt*p);
-  $('count').textContent=cnt?`${cnt} carona${cnt>1?'s':''} × R$ ${brl(p)}`:'Nenhuma carona marcada';
+  let idas=0, voltas=0;
+  for(const k in st.days) if(k.startsWith(ym()+'-')){const v=st.days[k]; if(v&1)idas++; if(v&2)voltas++}
+  const p=priceFor(ym()), trechos=idas+voltas;
+  $('sum').textContent=brl(trechos*p/2);
+  $('count').textContent=trechos?`${idas} ida${idas!==1?'s':''} + ${voltas} volta${voltas!==1?'s':''} × R$ ${brl(p/2)}`:'Nenhuma carona marcada';
   $('priceVal').textContent=brl(p);
   const paid=!!st.paid[ym()];
   $('payBtn').classList.toggle('done',paid);
@@ -142,12 +157,12 @@ function render(pop){
   $('lbl').textContent=paid?'Mês pago':'Total do mês';
   const isCur=y===now.getFullYear()&&m===now.getMonth();
   $('todayBtn').style.display=isCur?'':'none';
-  if(isCur) $('todayBtn').textContent=st.days[todayKey]?'Hoje marcado ✓':'Fui hoje';
+  if(isCur) $('todayBtn').textContent=st.days[todayKey]?`Hoje: ${NOME[st.days[todayKey]].toLowerCase()}`:'Fui hoje';
 }
 function toggle(k){
-  if(st.days[k]) delete st.days[k]; else st.days[k]=1;
+  const nv=CICLO[st.days[k]||0]; if(nv) st.days[k]=nv; else delete st.days[k];
   if(st.prices[ym()]==null) st.prices[ym()]=st.price;
-  save(); render(st.days[k]?k:null);
+  save(); render(nv?k:null); if(nv) toast(NOME[nv]);
   if(navigator.vibrate) navigator.vibrate(8);
 }
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1600)}
@@ -155,10 +170,10 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');cle
 $('grid').addEventListener('click',e=>{const b=e.target.closest('.day');if(b&&b.dataset.k)toggle(b.dataset.k)});
 $('prev').onclick=()=>{if(--m<0){m=11;y--}render()};
 $('next').onclick=()=>{if(++m>11){m=0;y++}render()};
-$('todayBtn').onclick=()=>{const k=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;if(!st.days[k]){toggle(k);toast('Carona de hoje marcada 🚗')}else toggle(k)};
+$('todayBtn').onclick=()=>{const k=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;toggle(k)};
 $('payBtn').onclick=()=>{st.paid[ym()]=!st.paid[ym()];save();render();if(st.paid[ym()])toast('Mês quitado 🎉')};
 $('price').onclick=()=>{
-  const v=prompt('Valor por dia (R$) a partir deste mês:',brl(priceFor(ym())));
+  const v=prompt('Valor por dia, ida e volta (R$), a partir deste mês:',brl(priceFor(ym())));
   if(v==null)return; const n=parseFloat(v.replace(/\./g,'').replace(',','.'));
   if(!(n>=0)){toast('Valor inválido');return}
   st.price=n; st.prices[ym()]=n; save(); render(); toast('Valor atualizado');
