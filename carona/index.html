@@ -210,7 +210,7 @@ document.querySelector('.cal').addEventListener('touchend',e=>{if(sx==null)retur
 // atualiza "hoje" quando o app volta do segundo plano
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){const d=new Date();if(d.getDate()!==now.getDate()){location.reload()}}});
 // ===== Backup online (Firebase Firestore) =====
-const FB={projectId:'', apiKey:''};  // preenchido com os dados do projeto Firebase
+const FB={projectId:'carona-e184f', apiKey:'AIzaSyAc2Y0q97HoRWwtjV6qNNDKjCtA8jToiqI'};  // preenchido com os dados do projeto Firebase
 const CK='carona.codigo', ALF='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const fmt=c=>c.replace(/(.{4})(?=.)/g,'$1-');
 const limpa=c=>(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
